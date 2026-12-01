@@ -1,0 +1,57 @@
+{% extends "layouts/app.html" %}
+{% block title %}{% if is_update %}Edit application{% else %}Submit application{% endif %} | PWDigital{% endblock %}
+{% block page_eyebrow %}PWD APPLICATION{% endblock %}
+{% block page_title %}{% if is_update %}Update your application{% else %}Submit an application{% endif %}{% endblock %}
+{% block app_content %}
+  <section class="content-card application-form-card" aria-label="PWD application form">
+    <div class="card-heading">
+      <p class="eyebrow">APPLICANT INFORMATION</p>
+      <h2>Application details</h2>
+      <p class="card-description">Review your name, provide your government ID number and disability type, and attach the required documents.</p>
+    </div>
+
+    <div class="application-applicant-name">
+      <span class="application-field-label">Full name</span>
+      <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+      <span class="field-help">This is taken from your account profile.</span>
+    </div>
+
+    {% if application %}
+      <div class="application-current-documents">
+        <h3>Currently uploaded documents</h3>
+        <ul class="document-list">
+          {% for document in application.documents.all %}
+            <li>
+              <span>{{ document.get_document_type_display }}</span>
+              <a href="{% url 'applications:document_download' document.document_id %}">Download current file</a>
+            </li>
+          {% empty %}
+            <li>No documents uploaded.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="profile-form" novalidate>
+      {% csrf_token %}
+      <div class="profile-fields-grid">
+        {% for field in form %}
+          {% if field.name == "additional_information" or field.field.widget.input_type == "file" %}
+            {% include "partials/form_field.html" with field=field field_class="field-full" %}
+          {% else %}
+            {% include "partials/form_field.html" with field=field %}
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if form.non_field_errors %}
+        <div class="form-errors" role="alert">
+          {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">{% if is_update %}Save changes{% else %}Submit application{% endif %}</button>
+        <a class="button button-secondary" href="{% if application %}{% url 'applications:detail' application.pk %}{% else %}{% url 'applications:list' %}{% endif %}">Cancel</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

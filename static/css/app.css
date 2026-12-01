@@ -907,6 +907,197 @@ h3 {
   box-shadow: var(--shadow-card);
 }
 
+.application-toolbar,
+.application-record-main,
+.application-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.application-toolbar {
+  margin-bottom: 22px;
+}
+
+.application-toolbar .card-description {
+  margin-top: 0;
+}
+
+.application-review-filters {
+  margin-bottom: 22px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+}
+
+.application-review-filters .form-actions {
+  margin-top: 14px;
+}
+
+.application-records {
+  display: grid;
+  gap: 14px;
+}
+
+.application-record {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-alt);
+}
+
+.application-record-main h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.application-record-main .eyebrow {
+  margin-bottom: 6px;
+}
+
+.application-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 11px;
+  border: 1px solid var(--border-input);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.status-pending,
+.status-needs_resubmission {
+  border-color: rgba(255, 201, 111, .36);
+  color: #FFE1A8;
+}
+
+.status-under_review {
+  border-color: rgba(123, 177, 255, .4);
+  color: #C5DCFF;
+}
+
+.status-approved {
+  border-color: rgba(95, 211, 165, .35);
+  color: #B6F0D8;
+}
+
+.status-rejected {
+  border-color: rgba(255, 138, 128, .4);
+  color: #FFD0CB;
+}
+
+.application-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 34px;
+  margin: 0;
+}
+
+.application-meta dt,
+.application-field-label {
+  margin-bottom: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.application-meta dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.application-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.application-applicant-name {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 22px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+}
+
+.application-applicant-name strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.application-current-documents,
+.application-documents,
+.application-feedback {
+  margin: 22px 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.application-current-documents h3,
+.application-documents h2,
+.application-feedback h2 {
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+
+.document-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  font-size: 13px;
+}
+
+.document-list a {
+  font-weight: 700;
+}
+
+.application-empty-state {
+  padding: 32px 16px;
+  border: 1px dashed var(--border-input);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.application-empty-state h2 {
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.application-empty-state p,
+.application-feedback p {
+  color: var(--text-muted);
+}
+
+.application-details {
+  margin-top: 22px;
+}
+
+.application-back-action {
+  margin-top: 24px;
+}
+
 .card-heading {
   margin-bottom: 22px;
 }

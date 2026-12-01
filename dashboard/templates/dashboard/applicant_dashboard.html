@@ -8,8 +8,10 @@
   <section class="applicant-dashboard" aria-label="Applicant dashboard">
     <article class="welcome-hero">
       <p class="eyebrow">Your account</p>
-      <h2>Your services start here.</h2>
-      <p>Account and profile management are available in this phase. PWD application submission and related services are not available yet.</p>
+      <h2>Start your PWD application.</h2>
+      <p>Submit your application and required documents, then track its status from your account. Health organization access and QR services are planned for a later phase.</p>
+      <a class="button button-light" href="{% url 'applications:create' %}">Submit a PWD application</a>
+      <a class="button button-secondary" href="{% url 'applications:list' %}">View my applications</a>
       <a class="button button-light" href="{% url 'accounts:profile' %}">Manage your profile</a>
     </article>
 
@@ -28,13 +30,13 @@
           </li>
           <li class="progress-step is-current">
             <span class="progress-marker" aria-hidden="true">2</span>
-            <span class="progress-copy"><strong>Complete your profile</strong><span>Current step</span></span>
+            <span class="progress-copy"><strong>Submit your PWD application</strong><span>Upload your required documents</span></span>
           </li>
           <li class="progress-step is-locked">
             <span class="progress-marker" aria-hidden="true">
               <svg viewBox="0 0 20 20"><rect x="4.5" y="8.5" width="11" height="8" rx="1.5"/><path d="M7 8.5V6a3 3 0 0 1 6 0v2.5"/></svg>
             </span>
-            <span class="progress-copy"><strong>PWD application</strong><span>Coming in a later phase</span></span>
+            <span class="progress-copy"><strong>Track your application</strong><span>View status and updates</span></span>
           </li>
         </ol>
       </section>
@@ -47,11 +49,11 @@
         <ul class="available-list">
           <li>
             <span class="available-check" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6"/></svg></span>
-            <span>Update your contact details</span>
+            <span>Submit and update your PWD application</span>
           </li>
           <li>
             <span class="available-check" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6"/></svg></span>
-            <span>Upload or change your profile photo</span>
+            <span>Track your application status</span>
           </li>
         </ul>
       </section>

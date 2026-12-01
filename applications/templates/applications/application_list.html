@@ -1,0 +1,51 @@
+{% extends "layouts/app.html" %}
+{% block title %}My applications | PWDigital{% endblock %}
+{% block page_eyebrow %}PWD APPLICATION{% endblock %}
+{% block page_title %}My applications{% endblock %}
+{% block app_content %}
+  <section class="content-card application-list-card" aria-label="My PWD applications">
+    <div class="application-toolbar">
+      <div>
+        <p class="card-description">Track the status of applications submitted from your account.</p>
+      </div>
+      <a class="button button-primary" href="{% url 'applications:create' %}">Start an application</a>
+    </div>
+
+    {% if applications %}
+      <div class="application-records">
+        {% for application in applications %}
+          <article class="application-record">
+            <div class="application-record-main">
+              <div>
+                <p class="eyebrow">REFERENCE NUMBER</p>
+                <h2>{{ application.reference_number }}</h2>
+              </div>
+              <span class="application-status status-{{ application.status }}">
+                {{ application.get_status_display }}
+              </span>
+            </div>
+            <dl class="application-meta">
+              <div><dt>Disability type</dt><dd>{{ application.disability_type }}</dd></div>
+              <div><dt>Submitted</dt><dd>{{ application.submitted_at|date:"F j, Y" }}</dd></div>
+            </dl>
+            <div class="application-actions">
+              <a class="button button-secondary" href="{% url 'applications:detail' application.pk %}">View details</a>
+              {% if application.status == "pending" or application.status == "needs_resubmission" %}
+                <a class="button button-secondary" href="{% url 'applications:update' application.pk %}">Edit</a>
+              {% endif %}
+              {% if application.status == "pending" %}
+                <a class="button button-secondary" href="{% url 'applications:delete' application.pk %}">Delete</a>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="application-empty-state">
+        <h2>No applications yet</h2>
+        <p>Your submitted applications and status updates will appear here.</p>
+        <a class="button button-primary" href="{% url 'applications:create' %}">Submit your first application</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

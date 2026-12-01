@@ -5,9 +5,17 @@
 {% block page_role %}LGU staff{% endblock %}
 {% block mobile_role %}LGU staff{% endblock %}
 {% block app_content %}
-  {% url 'accounts:profile' as profile_url %}
+  {% url 'applications:review_list' as review_list_url %}
   <section class="dashboard-cards-grid role-dashboard" aria-label="LGU staff dashboard">
-    {% include "partials/card.html" with card_class="role-feature-card" card_eyebrow="STAFF WORKSPACE" card_title="Application review" card_description="Application review and management features are planned for a future development phase." %}
-    {% include "partials/card.html" with card_class="role-availability-card" card_title="Feature availability" card_description="Application review and management are not available in this phase." card_status="Planned" card_status_class="status-planned" card_link_url=profile_url card_link_text="Manage your profile" %}
+    {% include "partials/card.html" with card_class="role-feature-card" card_eyebrow="STAFF WORKSPACE" card_title="Application review" card_description="Review pending submissions, check supporting documents, and send decisions to applicants." card_link_url=review_list_url card_link_text="Open review queue" %}
+    <article class="content-card role-availability-card">
+      <p class="eyebrow">QUEUE OVERVIEW</p>
+      <h2>Review activity</h2>
+      <dl class="application-meta">
+        <div><dt>Pending</dt><dd>{{ pending_count }}</dd></div>
+        <div><dt>Under review</dt><dd>{{ under_review }}</dd></div>
+      </dl>
+      <a class="text-link card-link" href="{{ review_list_url }}">View all applications</a>
+    </article>
   </section>
 {% endblock %}

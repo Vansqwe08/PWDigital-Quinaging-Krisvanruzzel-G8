@@ -139,19 +139,22 @@ class LoginRoleAccessTests(AccountTestMixin, TestCase):
 
         self.client.force_login(applicant)
         response = self.client.get(reverse("dashboard:applicant"))
+        self.assertContains(response, "Submit a PWD application")
+        self.assertContains(response, reverse("applications:create"))
         self.assertContains(response, "Manage your profile")
-        self.assertContains(response, "not available yet")
+        self.assertContains(response, "planned for a later phase")
 
-        for user, route in (
-            (lgu, "dashboard:lgu"),
-            (partner, "dashboard:partner"),
-        ):
-            with self.subTest(route=route):
-                self.client.force_login(user)
-                self.assertContains(
-                    self.client.get(reverse(route)),
-                    "not available in this phase",
-                )
+        self.client.force_login(lgu)
+        lgu_response = self.client.get(reverse("dashboard:lgu"))
+        self.assertContains(lgu_response, "Application review")
+        self.assertContains(lgu_response, reverse("applications:review_list"))
+        self.assertNotContains(lgu_response, "not available in this phase")
+
+        self.client.force_login(partner)
+        self.assertContains(
+            self.client.get(reverse("dashboard:partner")),
+            "not available in this phase",
+        )
 
         self.client.force_login(admin)
         self.assertContains(
