@@ -153,3 +153,63 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             self.cleaned_data.get("photo_2x2_file"),
             {".jpg", ".jpeg", ".png"},
         )
+
+
+class ApplicationReviewFilterForm(BootstrapFormMixin, forms.Form):
+    status = forms.ChoiceField(
+        required=False,
+        choices=(("", "All statuses"), *Application.Status.choices),
+    )
+    search = forms.CharField(
+        required=False,
+        max_length=100,
+        label="Reference or applicant",
+    )
+
+
+class ApplicationReviewForm(BootstrapFormMixin, forms.ModelForm):
+    reviewer_comment = forms.CharField(
+        required=False,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        label="Feedback for applicant",
+    )
+
+    class Meta:
+        model = Application
+        fields = ("status", "reviewer_comment")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        allowed_statuses = {
+            Application.Status.PENDING: (
+                Application.Status.UNDER_REVIEW,
+                Application.Status.APPROVED,
+                Application.Status.NEEDS_RESUBMISSION,
+                Application.Status.REJECTED,
+            ),
+            Application.Status.UNDER_REVIEW: (
+                Application.Status.APPROVED,
+                Application.Status.NEEDS_RESUBMISSION,
+                Application.Status.REJECTED,
+            ),
+        }.get(self.instance.status, ())
+        self.fields["status"].choices = [
+            choice
+            for choice in Application.Status.choices
+            if choice[0] in allowed_statuses
+        ]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        status = cleaned_data.get("status")
+        comment = cleaned_data.get("reviewer_comment", "").strip()
+        if status in (
+            Application.Status.NEEDS_RESUBMISSION,
+            Application.Status.REJECTED,
+        ) and not comment:
+            self.add_error(
+                "reviewer_comment",
+                "Feedback is required when requesting changes or rejecting an application.",
+            )
+        return cleaned_data

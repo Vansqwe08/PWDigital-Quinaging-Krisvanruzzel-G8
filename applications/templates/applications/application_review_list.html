@@ -1,0 +1,60 @@
+{% extends "layouts/app.html" %}
+{% block title %}Application review | PWDigital{% endblock %}
+{% block page_eyebrow %}LGU / PDAO STAFF WORKSPACE{% endblock %}
+{% block page_title %}Application review{% endblock %}
+{% block page_role %}LGU staff{% endblock %}
+{% block mobile_role %}LGU staff{% endblock %}
+{% block app_content %}
+  <section class="content-card application-list-card" aria-label="Application review queue">
+    <div class="application-toolbar">
+      <p class="card-description">Find submissions, inspect supporting documents, and record a review decision.</p>
+    </div>
+
+    <form method="get" class="application-review-filters" aria-label="Filter applications">
+      <div class="profile-fields-grid">
+        {% include "partials/form_field.html" with field=filter_form.status %}
+        {% include "partials/form_field.html" with field=filter_form.search %}
+      </div>
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Apply filters</button>
+        <a class="button button-secondary" href="{% url 'applications:review_list' %}">Clear</a>
+      </div>
+    </form>
+
+    {% if applications %}
+      <div class="application-records">
+        {% for application in applications %}
+          <article class="application-record">
+            <div class="application-record-main">
+              <div>
+                <p class="eyebrow">REFERENCE NUMBER</p>
+                <h2>{{ application.reference_number }}</h2>
+              </div>
+              <span class="application-status status-{{ application.status }}">
+                {{ application.get_status_display }}
+              </span>
+            </div>
+            <dl class="application-meta">
+              <div>
+                <dt>Applicant</dt>
+                <dd>{{ application.applicant.get_full_name|default:application.applicant.username }}</dd>
+              </div>
+              <div><dt>Disability type</dt><dd>{{ application.disability_type }}</dd></div>
+              <div><dt>Submitted</dt><dd>{{ application.submitted_at|date:"F j, Y" }}</dd></div>
+            </dl>
+            <div class="application-actions">
+              <a class="button button-secondary" href="{% url 'applications:review_detail' application.pk %}">
+                {% if application.status == "pending" or application.status == "under_review" %}Review application{% else %}View application{% endif %}
+              </a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="application-empty-state">
+        <h2>No matching applications</h2>
+        <p>Try changing the status or search term.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
