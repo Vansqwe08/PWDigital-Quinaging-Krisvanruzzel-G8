@@ -1,0 +1,88 @@
+{% extends "layouts/app.html" %}
+{% block title %}Review {{ application.reference_number }} | PWDigital{% endblock %}
+{% block page_eyebrow %}APPLICATION REVIEW{% endblock %}
+{% block page_title %}{{ application.reference_number }}{% endblock %}
+{% block page_role %}LGU staff{% endblock %}
+{% block mobile_role %}LGU staff{% endblock %}
+{% block app_content %}
+  <section class="content-card application-detail-card" aria-label="Application review details">
+    <div class="application-record-main">
+      <div>
+        <p class="eyebrow">CURRENT STATUS</p>
+        <span class="application-status status-{{ application.status }}">{{ application.get_status_display }}</span>
+      </div>
+    </div>
+
+    <dl class="profile-details application-details">
+      <div>
+        <dt>Applicant</dt>
+        <dd>{{ application.applicant.get_full_name|default:application.applicant.username }}</dd>
+      </div>
+      <div><dt>Username</dt><dd>{{ application.applicant.username }}</dd></div>
+      <div><dt>Government ID number</dt><dd>{{ application.government_id_number }}</dd></div>
+      <div><dt>Disability type</dt><dd>{{ application.disability_type }}</dd></div>
+      <div><dt>Submitted</dt><dd>{{ application.submitted_at|date:"F j, Y, g:i a" }}</dd></div>
+      {% if application.additional_information %}
+        <div><dt>Additional information</dt><dd>{{ application.additional_information|linebreaksbr }}</dd></div>
+      {% endif %}
+      {% if application.reviewed_at %}
+        <div><dt>Last reviewed</dt><dd>{{ application.reviewed_at|date:"F j, Y, g:i a" }}</dd></div>
+      {% endif %}
+    </dl>
+
+    <section class="application-documents" aria-labelledby="application-documents-title">
+      <h2 id="application-documents-title">Supporting documents</h2>
+      <ul class="document-list">
+        {% for document in application.documents.all %}
+          <li>
+            <span>{{ document.get_document_type_display }}</span>
+            <a href="{% url 'applications:document_download' document.document_id %}">Download document</a>
+          </li>
+        {% empty %}
+          <li>No documents are attached to this application.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if application.reviewer_comment %}
+      <section class="application-feedback" aria-labelledby="application-feedback-title">
+        <h2 id="application-feedback-title">Previous reviewer feedback</h2>
+        <p>{{ application.reviewer_comment|linebreaksbr }}</p>
+      </section>
+    {% endif %}
+
+    {% if form %}
+      <section class="application-review-form" aria-labelledby="review-form-title">
+        <div class="card-heading">
+          <p class="eyebrow">REVIEW DECISION</p>
+          <h2 id="review-form-title">Update application status</h2>
+          <p class="card-description">Feedback is required when requesting resubmission or rejecting an application.</p>
+        </div>
+        <form method="post" class="profile-form">
+          {% csrf_token %}
+          <div class="profile-fields-grid">
+            {% include "partials/form_field.html" with field=form.status %}
+            {% include "partials/form_field.html" with field=form.reviewer_comment field_class="field-full" %}
+          </div>
+          {% if form.non_field_errors %}
+            <div class="form-errors" role="alert">
+              {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">Save review decision</button>
+            <a class="button button-secondary" href="{% url 'applications:review_list' %}">Back to review queue</a>
+          </div>
+        </form>
+      </section>
+    {% else %}
+      <section class="application-feedback" aria-label="Review complete">
+        <h2>Review complete</h2>
+        <p>This application is {{ application.get_status_display|lower }} and can no longer be changed through the review queue.</p>
+      </section>
+      <div class="form-actions application-back-action">
+        <a class="button button-secondary" href="{% url 'applications:review_list' %}">Back to review queue</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

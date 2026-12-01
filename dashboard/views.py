@@ -1,7 +1,10 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.shortcuts import render
 
 from accounts.decorators import role_required
-from django.shortcuts import render
+
+from applications.models import Application
 
 
 @login_required
@@ -25,7 +28,17 @@ def applicant_qr_code(request):
 @login_required
 @role_required("LGU_Staff")
 def lgu_dashboard(request):
-    return render(request, "dashboard/lgu_dashboard.html")
+    counts = Application.objects.aggregate(
+        pending_count=Count(
+            "application_id",
+            filter=Q(status=Application.Status.PENDING),
+        ),
+        under_review=Count(
+            "application_id",
+            filter=Q(status=Application.Status.UNDER_REVIEW),
+        ),
+    )
+    return render(request, "dashboard/lgu_dashboard.html", counts)
 
 
 @login_required

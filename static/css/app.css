@@ -924,6 +924,18 @@ h3 {
   margin-top: 0;
 }
 
+.application-review-filters {
+  margin-bottom: 22px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+}
+
+.application-review-filters .form-actions {
+  margin-top: 14px;
+}
+
 .application-records {
   display: grid;
   gap: 14px;
@@ -963,6 +975,11 @@ h3 {
 .status-needs_resubmission {
   border-color: rgba(255, 201, 111, .36);
   color: #FFE1A8;
+}
+
+.status-under_review {
+  border-color: rgba(123, 177, 255, .4);
+  color: #C5DCFF;
 }
 
 .status-approved {

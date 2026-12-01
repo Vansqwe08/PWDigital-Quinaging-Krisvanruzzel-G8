@@ -35,12 +35,14 @@ class ApplicationTestCase(TestCase):
         self.applicant_role, _ = UserRole.objects.get_or_create(
             role_name="Applicant"
         )
+        self.lgu_role, _ = UserRole.objects.get_or_create(role_name="LGU_Staff")
         self.partner_role, _ = UserRole.objects.get_or_create(
             role_name="Partner"
         )
         self.admin_role, _ = UserRole.objects.get_or_create(role_name="Admin")
         self.applicant = self.create_user("applicant", self.applicant_role)
         self.other_applicant = self.create_user("other", self.applicant_role)
+        self.lgu_staff = self.create_user("lgu", self.lgu_role)
         self.partner = self.create_user("partner", self.partner_role)
 
     def create_user(self, username, role):
@@ -424,3 +426,174 @@ class ApplicantApplicationCrudTests(ApplicationTestCase):
         self.assertNotEqual(Path(document.file.path), old_path)
         self.assertFalse(old_path.exists())
         self.assertTrue(Path(document.file.path).is_file())
+
+
+class ApplicationReviewTests(ApplicationTestCase):
+    def test_review_queue_is_lgu_staff_only_and_filters_applications(self):
+        pending = self.create_application("PENDING-ID")
+        under_review = self.create_application("UNDER-REVIEW-ID")
+        under_review.status = Application.Status.UNDER_REVIEW
+        under_review.save()
+
+        self.client.force_login(self.lgu_staff)
+        response = self.client.get(reverse("applications:review_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, pending.reference_number)
+        self.assertContains(response, under_review.reference_number)
+        self.assertContains(response, 'class="sidebar-link is-active"')
+
+        response = self.client.get(
+            reverse("applications:review_list"),
+            {
+                "status": Application.Status.UNDER_REVIEW,
+                "search": under_review.reference_number,
+            },
+        )
+        self.assertContains(response, under_review.reference_number)
+        self.assertNotContains(response, pending.reference_number)
+
+        dashboard_response = self.client.get(reverse("dashboard:lgu"))
+        self.assertContains(dashboard_response, "<dd>1</dd>", html=True)
+
+        self.client.force_login(self.applicant)
+        self.assertEqual(
+            self.client.get(reverse("applications:review_list")).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("applications:review_detail", args=(pending.pk,))
+            ).status_code,
+            403,
+        )
+        self.client.force_login(self.partner)
+        self.assertEqual(
+            self.client.get(reverse("applications:review_list")).status_code,
+            403,
+        )
+
+    def test_staff_can_move_pending_application_into_review(self):
+        application = self.create_application()
+        self.client.force_login(self.lgu_staff)
+
+        response = self.client.post(
+            reverse("applications:review_detail", args=(application.pk,)),
+            {"status": Application.Status.UNDER_REVIEW, "reviewer_comment": ""},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("applications:review_detail", args=(application.pk,)),
+        )
+        application.refresh_from_db()
+        self.assertEqual(application.status, Application.Status.UNDER_REVIEW)
+        self.assertEqual(application.reviewed_by, self.lgu_staff)
+        self.assertIsNotNone(application.reviewed_at)
+
+        response = self.client.post(
+            reverse("applications:review_detail", args=(application.pk,)),
+            {
+                "status": Application.Status.APPROVED,
+                "reviewer_comment": "The documents have been verified.",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        application.refresh_from_db()
+        self.assertEqual(application.status, Application.Status.APPROVED)
+        self.assertEqual(
+            application.reviewer_comment,
+            "The documents have been verified.",
+        )
+
+    def test_rejection_and_resubmission_require_feedback(self):
+        for index, status in enumerate(
+            (
+                Application.Status.REJECTED,
+                Application.Status.NEEDS_RESUBMISSION,
+            )
+        ):
+            with self.subTest(status=status):
+                application = self.create_application(f"FEEDBACK-{index}")
+                self.client.force_login(self.lgu_staff)
+                response = self.client.post(
+                    reverse(
+                        "applications:review_detail",
+                        args=(application.pk,),
+                    ),
+                    {"status": status, "reviewer_comment": ""},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(
+                    "reviewer_comment",
+                    response.context["form"].errors,
+                )
+                application.refresh_from_db()
+                self.assertEqual(application.status, Application.Status.PENDING)
+                self.assertIsNone(application.reviewed_by)
+
+                response = self.client.post(
+                    reverse(
+                        "applications:review_detail",
+                        args=(application.pk,),
+                    ),
+                    {
+                        "status": status,
+                        "reviewer_comment": "Please review the attached information.",
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                application.refresh_from_db()
+                self.assertEqual(application.status, status)
+                self.assertEqual(
+                    application.reviewer_comment,
+                    "Please review the attached information.",
+                )
+                self.assertEqual(application.reviewed_by, self.lgu_staff)
+                self.client.force_login(self.applicant)
+                applicant_response = self.client.get(
+                    reverse("applications:detail", args=(application.pk,))
+                )
+                self.assertContains(
+                    applicant_response,
+                    "Please review the attached information.",
+                )
+
+    def test_reviewed_application_cannot_be_changed_again(self):
+        application = self.create_application()
+        application.status = Application.Status.APPROVED
+        application.save()
+        self.client.force_login(self.lgu_staff)
+
+        self.assertEqual(
+            self.client.get(
+                reverse("applications:review_detail", args=(application.pk,))
+            ).status_code,
+            200,
+        )
+        response = self.client.post(
+            reverse("applications:review_detail", args=(application.pk,)),
+            {"status": Application.Status.REJECTED, "reviewer_comment": "No."},
+        )
+        self.assertEqual(response.status_code, 403)
+        application.refresh_from_db()
+        self.assertEqual(application.status, Application.Status.APPROVED)
+
+    def test_only_applicant_owner_and_lgu_staff_can_download_documents(self):
+        application = self.create_application()
+        document = application.documents.first()
+        download_url = reverse(
+            "applications:document_download",
+            args=(document.document_id,),
+        )
+
+        self.client.force_login(self.lgu_staff)
+        self.assertEqual(
+            self.client.get(
+                reverse("applications:review_detail", args=(application.pk,))
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self.client.get(download_url).status_code, 200)
+
+        self.client.force_login(self.partner)
+        self.assertEqual(self.client.get(download_url).status_code, 404)

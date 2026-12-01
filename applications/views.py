@@ -6,12 +6,19 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.http import FileResponse
+from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from accounts.decorators import role_required
 
-from .forms import DOCUMENT_UPLOAD_FIELDS, ApplicationForm
+from .forms import (
+    DOCUMENT_UPLOAD_FIELDS,
+    ApplicationForm,
+    ApplicationReviewFilterForm,
+    ApplicationReviewForm,
+)
 from .models import Application, ApplicationDocument
 
 logger = logging.getLogger(__name__)
@@ -144,6 +151,83 @@ def application_detail(request, pk):
 
 
 @login_required
+@role_required("LGU_Staff")
+def application_review_list(request):
+    filter_form = ApplicationReviewFilterForm(request.GET)
+    applications = Application.objects.select_related("applicant")
+    if filter_form.is_valid():
+        status = filter_form.cleaned_data["status"]
+        search = filter_form.cleaned_data["search"].strip()
+        if status:
+            applications = applications.filter(status=status)
+        if search:
+            applications = applications.filter(
+                Q(reference_number__icontains=search)
+                | Q(applicant__username__icontains=search)
+                | Q(applicant__first_name__icontains=search)
+                | Q(applicant__last_name__icontains=search)
+            )
+    return render(
+        request,
+        "applications/application_review_list.html",
+        {
+            "applications": applications,
+            "filter_form": filter_form,
+        },
+    )
+
+
+@login_required
+@role_required("LGU_Staff")
+def application_review_detail(request, pk):
+    if request.method == "POST":
+        with transaction.atomic():
+            application = get_object_or_404(
+                Application.objects.select_for_update().select_related("applicant"),
+                pk=pk,
+            )
+            if application.status not in (
+                Application.Status.PENDING,
+                Application.Status.UNDER_REVIEW,
+            ):
+                raise PermissionDenied
+
+            form = ApplicationReviewForm(request.POST, instance=application)
+            if form.is_valid():
+                application.status = form.cleaned_data["status"]
+                application.reviewer_comment = form.cleaned_data[
+                    "reviewer_comment"
+                ].strip()
+                application.reviewed_by = request.user
+                application.reviewed_at = timezone.now()
+                application.save()
+                messages.success(request, "The application review was saved.")
+                return redirect("applications:review_detail", pk=application.pk)
+    else:
+        application = get_object_or_404(
+            Application.objects.select_related("applicant", "reviewed_by")
+            .prefetch_related("documents"),
+            pk=pk,
+        )
+        if application.status not in (
+            Application.Status.PENDING,
+            Application.Status.UNDER_REVIEW,
+        ):
+            form = None
+        else:
+            form = ApplicationReviewForm(instance=application)
+
+    return render(
+        request,
+        "applications/application_review_detail.html",
+        {
+            "application": application,
+            "form": form,
+        },
+    )
+
+
+@login_required
 @role_required("Applicant")
 def application_update(request, pk):
     application = get_object_or_404(
@@ -218,13 +302,19 @@ def application_delete(request, pk):
 
 
 @login_required
-@role_required("Applicant")
 def document_download(request, document_id):
     document = get_object_or_404(
         ApplicationDocument.objects.select_related("application"),
         document_id=document_id,
-        application__applicant=request.user,
     )
+    role_name = getattr(getattr(request.user, "role", None), "role_name", None)
+    is_owner = (
+        role_name == "Applicant"
+        and document.application.applicant_id == request.user.pk
+    )
+    if not is_owner and role_name != "LGU_Staff":
+        raise Http404
+
     filename = PurePath(document.file.name).name
     content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     response = FileResponse(
