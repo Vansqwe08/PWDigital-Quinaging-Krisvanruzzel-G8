@@ -1,6 +1,6 @@
 # PWDigital
 
-PWDigital is a Django-based digital PWD ID and verification system prototype. This implementation includes project setup and the Account Feature only.
+PWDigital is a Django-based digital PWD ID and verification system prototype. It includes account management and an applicant PWD application submission and tracking workflow. Authorized application review is planned for the next implementation increment.
 
 ## Requirements
 
@@ -35,6 +35,23 @@ The initial migration creates the Applicant, LGU_Staff, Partner, and Admin roles
 For Supabase, set `DATABASE_URL` to the Supabase PostgreSQL connection URL and set `DATABASE_SSL_REQUIRE=True`.
 
 SQLite is intentionally unsupported.
+
+## PWD application submission
+
+Applicants can submit an application with their account name, government ID number, disability type, additional application information, and required government ID, medical certificate, and 2x2 photo documents. They can view their own applications, update Pending or Needs Resubmission applications, and delete Pending applications. New applications start as Pending, and only one active application may exist for a government ID number.
+
+Application records and document metadata are stored in PostgreSQL. Uploaded documents are stored privately outside the public media directory and are available only through authenticated applicant-owned download routes. Each document is limited to 5 MB; supported formats are PDF, JPG/JPEG, and PNG (the 2x2 photo must be an image).
+
+Run migrations after checking out the applicant submission feature:
+
+```powershell
+python manage.py makemigrations applications
+python manage.py migrate
+```
+
+After logging in with an Applicant account, use **Submit application** or **My applications** in the dashboard navigation.
+
+The private filesystem document storage is suitable for local development. Vercel's filesystem is not persistent across deployments; production deployment needs a persistent private storage backend before relying on uploaded documents.
 
 ## Run
 

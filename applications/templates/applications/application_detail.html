@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% block title %}Application {{ application.reference_number }} | PWDigital{% endblock %}
+{% block page_eyebrow %}PWD APPLICATION DETAILS{% endblock %}
+{% block page_title %}Application {{ application.reference_number }}{% endblock %}
+{% block app_content %}
+  <section class="content-card application-detail-card" aria-label="Application details">
+    <div class="application-record-main">
+      <div>
+        <p class="eyebrow">CURRENT STATUS</p>
+        <span class="application-status status-{{ application.status }}">{{ application.get_status_display }}</span>
+      </div>
+      <div class="application-actions">
+        {% if application.status == "pending" or application.status == "needs_resubmission" %}
+          <a class="button button-secondary" href="{% url 'applications:update' application.pk %}">Edit application</a>
+        {% endif %}
+        {% if application.status == "pending" %}
+          <a class="button button-secondary" href="{% url 'applications:delete' application.pk %}">Delete application</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <dl class="profile-details application-details">
+      <div><dt>Applicant</dt><dd>{{ application.applicant.get_full_name|default:application.applicant.username }}</dd></div>
+      <div><dt>Government ID number</dt><dd>{{ application.government_id_number }}</dd></div>
+      <div><dt>Disability type</dt><dd>{{ application.disability_type }}</dd></div>
+      <div><dt>Submitted</dt><dd>{{ application.submitted_at|date:"F j, Y, g:i a" }}</dd></div>
+      <div><dt>Last updated</dt><dd>{{ application.updated_at|date:"F j, Y, g:i a" }}</dd></div>
+      {% if application.additional_information %}
+        <div><dt>Additional information</dt><dd>{{ application.additional_information|linebreaksbr }}</dd></div>
+      {% endif %}
+    </dl>
+
+    <section class="application-documents" aria-labelledby="application-documents-title">
+      <h2 id="application-documents-title">Supporting documents</h2>
+      <ul class="document-list">
+        {% for document in application.documents.all %}
+          <li>
+            <span>{{ document.get_document_type_display }}</span>
+            <a href="{% url 'applications:document_download' document.document_id %}">Download document</a>
+          </li>
+        {% empty %}
+          <li>No documents are attached to this application.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if application.reviewer_comment %}
+      <section class="application-feedback" aria-labelledby="application-feedback-title">
+        <h2 id="application-feedback-title">Reviewer feedback</h2>
+        <p>{{ application.reviewer_comment|linebreaksbr }}</p>
+      </section>
+    {% endif %}
+
+    <div class="form-actions application-back-action">
+      <a class="button button-secondary" href="{% url 'applications:list' %}">Back to my applications</a>
+    </div>
+  </section>
+{% endblock %}

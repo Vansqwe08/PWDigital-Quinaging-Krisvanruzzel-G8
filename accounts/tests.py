@@ -139,8 +139,10 @@ class LoginRoleAccessTests(AccountTestMixin, TestCase):
 
         self.client.force_login(applicant)
         response = self.client.get(reverse("dashboard:applicant"))
+        self.assertContains(response, "Submit a PWD application")
+        self.assertContains(response, reverse("applications:create"))
         self.assertContains(response, "Manage your profile")
-        self.assertContains(response, "not available yet")
+        self.assertContains(response, "planned for a later phase")
 
         for user, route in (
             (lgu, "dashboard:lgu"),

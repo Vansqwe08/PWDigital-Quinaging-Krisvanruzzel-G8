@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% block title %}Delete application | PWDigital{% endblock %}
+{% block page_eyebrow %}PWD APPLICATION{% endblock %}
+{% block page_title %}Delete application{% endblock %}
+{% block app_content %}
+  <section class="content-card application-delete-card" aria-label="Confirm application deletion">
+    <p class="eyebrow">CONFIRM DELETION</p>
+    <h2>Delete application {{ application.reference_number }}?</h2>
+    <p class="card-description">This permanently removes the pending application and its uploaded documents. This action cannot be undone.</p>
+    <form method="post" class="form-actions">
+      {% csrf_token %}
+      <button class="button button-primary" type="submit">Yes, delete application</button>
+      <a class="button button-secondary" href="{% url 'applications:detail' application.pk %}">Cancel</a>
+    </form>
+  </section>
+{% endblock %}
