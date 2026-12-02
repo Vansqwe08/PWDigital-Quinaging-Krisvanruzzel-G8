@@ -1,6 +1,6 @@
 # PWDigital
 
-PWDigital is a Django-based digital PWD ID and verification system prototype. It includes account management and an applicant PWD application submission and tracking workflow. Authorized application review is planned for the next implementation increment.
+PWDigital is a Django-based digital PWD ID and verification system. It includes account management, applicant PWD application submission and tracking, and authorized LGU Staff application review and status updates.
 
 ## Requirements
 
@@ -71,3 +71,5 @@ Configure a real PostgreSQL test database in `.env`, then run:
 ```powershell
 python manage.py test
 ```
+
+A Supabase PostgreSQL test database may preserve a named test database. Use `python manage.py test --keepdb` only when an existing test database should be reused; this does not switch the project to SQLite.
