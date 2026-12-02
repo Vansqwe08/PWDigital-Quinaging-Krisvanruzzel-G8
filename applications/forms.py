@@ -124,6 +124,8 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_government_id_number(self):
         value = self.cleaned_data["government_id_number"].strip().upper()
+        if not value:
+            raise forms.ValidationError("Government ID number is required.")
         active_applications = Application.objects.filter(
             government_id_number__iexact=value,
             status__in=ACTIVE_STATUSES,
@@ -134,6 +136,18 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             raise forms.ValidationError(
                 "An active application already exists for this government ID number."
             )
+        return value
+
+    def clean_disability_type(self):
+        value = self.cleaned_data["disability_type"].strip()
+        if not value:
+            raise forms.ValidationError("Disability type is required.")
+        return value
+
+    def clean_additional_information(self):
+        value = self.cleaned_data["additional_information"].strip()
+        if not value:
+            raise forms.ValidationError("Additional information is required.")
         return value
 
     def clean_government_id_file(self):
