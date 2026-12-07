@@ -317,8 +317,12 @@ def document_download(request, document_id):
 
     filename = PurePath(document.file.name).name
     content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    try:
+        file_handle = document.file.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404("Document file not found.") from exc
     response = FileResponse(
-        document.file.open("rb"),
+        file_handle,
         as_attachment=True,
         filename=filename,
         content_type=content_type,

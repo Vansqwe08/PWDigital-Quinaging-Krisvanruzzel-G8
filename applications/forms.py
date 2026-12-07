@@ -124,6 +124,15 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_government_id_number(self):
         value = self.cleaned_data["government_id_number"].strip().upper()
+<<<<<<< Updated upstream
+=======
+        if not value:
+            raise forms.ValidationError("Government ID number is required.")
+        if len(value) < 3 or not any(ch.isalnum() for ch in value):
+            raise forms.ValidationError(
+                "Enter a valid government ID number (at least 3 alphanumeric characters)."
+            )
+>>>>>>> Stashed changes
         active_applications = Application.objects.filter(
             government_id_number__iexact=value,
             status__in=ACTIVE_STATUSES,
@@ -136,6 +145,23 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             )
         return value
 
+<<<<<<< Updated upstream
+=======
+    def clean_disability_type(self):
+        value = self.cleaned_data["disability_type"].strip()
+        if not value:
+            raise forms.ValidationError("Disability type is required.")
+        if len(value) < 2:
+            raise forms.ValidationError("Disability type must be at least 2 characters.")
+        return value
+
+    def clean_additional_information(self):
+        value = self.cleaned_data["additional_information"].strip()
+        if not value:
+            raise forms.ValidationError("Additional information is required.")
+        return value
+
+>>>>>>> Stashed changes
     def clean_government_id_file(self):
         return validate_document_upload(
             self.cleaned_data.get("government_id_file"),
@@ -154,6 +180,22 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             {".jpg", ".jpeg", ".png"},
         )
 
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.instance.pk and self.instance.status not in (
+            Application.Status.PENDING,
+            Application.Status.NEEDS_RESUBMISSION,
+        ):
+            raise forms.ValidationError(
+                "Only pending or resubmission applications can be modified."
+            )
+        for field_name, document_type in DOCUMENT_UPLOAD_FIELDS.items():
+            existing = self.existing_documents.get(document_type)
+            has_existing = bool(existing and existing.file)
+            if not cleaned_data.get(field_name) and not has_existing and field_name not in self.errors:
+                self.add_error(field_name, "This document is required.")
+        return cleaned_data
+
 
 class ApplicationReviewFilterForm(BootstrapFormMixin, forms.Form):
     status = forms.ChoiceField(
@@ -165,6 +207,9 @@ class ApplicationReviewFilterForm(BootstrapFormMixin, forms.Form):
         max_length=100,
         label="Reference or applicant",
     )
+
+    def clean_search(self):
+        return self.cleaned_data.get("search", "").strip()
 
 
 class ApplicationReviewForm(BootstrapFormMixin, forms.ModelForm):
@@ -202,6 +247,13 @@ class ApplicationReviewForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if self.instance.pk and self.instance.status not in (
+            Application.Status.PENDING,
+            Application.Status.UNDER_REVIEW,
+        ):
+            raise forms.ValidationError(
+                "This application has already been finalized and cannot be reviewed again."
+            )
         status = cleaned_data.get("status")
         comment = cleaned_data.get("reviewer_comment", "").strip()
         if status in (

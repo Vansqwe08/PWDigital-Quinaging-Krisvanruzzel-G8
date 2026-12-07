@@ -23,6 +23,7 @@ def register(request):
             user.save()
             messages.success(request, "Registration successful. You can now log in.")
             return redirect("accounts:login")
+        messages.error(request, "Please correct the highlighted registration details.")
     else:
         form = RegistrationForm()
     return render(request, "accounts/register.html", {"form": form})
@@ -62,6 +63,7 @@ def profile(request):
             form.save()
             messages.success(request, "Profile updated successfully.")
             return redirect("accounts:profile")
+        messages.error(request, "Please correct the highlighted profile details.")
     else:
         form = ProfileForm(instance=request.user)
     return render(request, "accounts/profile.html", {"form": form})

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Something went wrong | PWDigital{% endblock %}
 {% block content %}
 <main class="status-page" id="main-content" tabindex="-1">
+  <img class="auth-form-logo" src="{% static 'img/pwdigital-icon.svg' %}" alt="PWDigital logo" width="80" height="80">
   <p class="eyebrow">ERROR 500</p>
   <h1>We couldn’t complete that request</h1>
   <p>An unexpected error occurred. Please try again in a moment.</p>
