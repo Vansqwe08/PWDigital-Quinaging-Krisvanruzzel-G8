@@ -211,3 +211,39 @@ class ProfileTests(AccountTestMixin, TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors["profile_photo"])
+
+    def test_profile_rejects_blank_names_and_keeps_existing_photo_on_text_update(self):
+        user = self.create_user("photo_keep")
+        self.client.force_login(user)
+        image = Image.new("RGB", (20, 20), "green")
+        stream = BytesIO()
+        image.save(stream, format="JPEG")
+        valid = SimpleUploadedFile("keep.jpg", stream.getvalue(), content_type="image/jpeg")
+        self.client.post(reverse("accounts:profile"), {
+            "first_name": "Test", "last_name": "User",
+            "email": "photo_keep@example.com", "mobile_number": "09171234567",
+            "profile_photo": valid,
+        })
+        blank_response = self.client.post(reverse("accounts:profile"), {
+            "first_name": "   ", "last_name": "",
+            "email": "photo_keep@example.com", "mobile_number": "09171234567",
+        })
+        self.assertEqual(blank_response.status_code, 200)
+        self.assertIn("first_name", blank_response.context["form"].errors)
+        self.assertIn("last_name", blank_response.context["form"].errors)
+
+        update_response = self.client.post(reverse("accounts:profile"), {
+            "first_name": "Kept", "last_name": "Photo",
+            "email": "photo_keep@example.com", "mobile_number": "09171234567",
+        })
+        self.assertRedirects(update_response, reverse("accounts:profile"))
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Kept")
+        self.assertTrue(user.profile_photo)
+
+    def test_logout_requires_post_method(self):
+        user = self.create_user("logout_user")
+        self.client.force_login(user)
+        response = self.client.get(reverse("accounts:logout"))
+        self.assertEqual(response.status_code, 405)
+        self.assertIn("_auth_user_id", self.client.session)
