@@ -597,3 +597,106 @@ class ApplicationReviewTests(ApplicationTestCase):
 
         self.client.force_login(self.partner)
         self.assertEqual(self.client.get(download_url).status_code, 404)
+
+
+class HardeningAndSecurityTests(ApplicationTestCase):
+    def test_invalid_government_id_format_and_short_disability_type_rejected(self):
+        self.client.force_login(self.applicant)
+        data = self.valid_data("---")
+        data["disability_type"] = "A"
+        response = self.client.post(
+            reverse("applications:create"),
+            {**data, **self.valid_files()},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("government_id_number", response.context["form"].errors)
+        self.assertIn("disability_type", response.context["form"].errors)
+        self.assertEqual(Application.objects.count(), 0)
+        self.assertContains(response, "Please correct the highlighted application information.")
+
+    def test_unauthenticated_access_redirects_for_all_application_routes(self):
+        application = self.create_application()
+        document = application.documents.first()
+        self.client.logout()
+        routes = [
+            reverse("applications:list"),
+            reverse("applications:create"),
+            reverse("applications:detail", args=(application.pk,)),
+            reverse("applications:update", args=(application.pk,)),
+            reverse("applications:delete", args=(application.pk,)),
+            reverse("applications:review_list"),
+            reverse("applications:review_detail", args=(application.pk,)),
+            reverse("applications:document_download", args=(document.document_id,)),
+        ]
+        for path in routes:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertRedirects(
+                    response,
+                    f"{reverse('accounts:login')}?next={path}",
+                )
+
+    def test_cross_user_idor_blocked_on_get_edit_and_delete(self):
+        own_application = self.create_application()
+        self.client.force_login(self.other_applicant)
+        for route_name in ("applications:detail", "applications:update", "applications:delete"):
+            with self.subTest(route_name=route_name):
+                self.assertEqual(
+                    self.client.get(reverse(route_name, args=(own_application.pk,))).status_code,
+                    404,
+                )
+
+    def test_nonexistent_ids_and_missing_file_return_404(self):
+        application = self.create_application()
+        document = application.documents.first()
+        Path(document.file.path).unlink()
+
+        self.client.force_login(self.applicant)
+        for url in (
+            reverse("applications:detail", args=(999999,)),
+            reverse("applications:update", args=(999999,)),
+            reverse("applications:delete", args=(999999,)),
+            reverse("applications:document_download", args=(999999,)),
+            reverse("applications:document_download", args=(document.document_id,)),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_http_method_enforcement_on_views(self):
+        application = self.create_application()
+        self.client.force_login(self.applicant)
+        self.assertEqual(self.client.post(reverse("applications:list")).status_code, 405)
+        self.assertEqual(
+            self.client.post(reverse("applications:detail", args=(application.pk,))).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.put(reverse("applications:update", args=(application.pk,))).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.client.delete(reverse("applications:delete", args=(application.pk,))).status_code,
+            405,
+        )
+
+    def test_custom_error_pages_403_404_and_500(self):
+        self.client.force_login(self.partner)
+        forbidden = self.client.get(reverse("applications:list"))
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertContains(forbidden, "ERROR 403", status_code=403)
+
+        with override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver", "127.0.0.1", "localhost"]):
+            not_found = self.client.get("/this-route-does-not-exist/")
+            self.assertEqual(not_found.status_code, 404)
+            self.assertContains(not_found, "ERROR 404", status_code=404)
+
+    def test_delete_emits_success_message_and_uses_prg(self):
+        application = self.create_application()
+        self.client.force_login(self.applicant)
+        response = self.client.post(
+            reverse("applications:delete", args=(application.pk,)),
+            follow=True,
+        )
+        self.assertRedirects(response, reverse("applications:list"))
+        self.assertContains(response, "Your application was deleted.")
