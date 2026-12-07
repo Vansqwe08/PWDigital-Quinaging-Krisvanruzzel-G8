@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -13,14 +14,15 @@ def register(request):
     if request.method == "POST":
         form = RegistrationForm(request.POST)
         if form.is_valid():
-            applicant, _ = UserRole.objects.get_or_create(
-                role_name="Applicant",
-                defaults={"description": "PWD applicant or cardholder account"},
-            )
-            user = form.save(commit=False)
-            user.role = applicant
-            user.set_password(form.cleaned_data["password1"])
-            user.save()
+            with transaction.atomic():
+                applicant, _ = UserRole.objects.get_or_create(
+                    role_name="Applicant",
+                    defaults={"description": "PWD applicant or cardholder account"},
+                )
+                user = form.save(commit=False)
+                user.role = applicant
+                user.set_password(form.cleaned_data["password1"])
+                user.save()
             messages.success(request, "Registration successful. You can now log in.")
             return redirect("accounts:login")
     else:

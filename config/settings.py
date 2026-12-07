@@ -12,8 +12,13 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", default="")
 if not SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY is missing. Set it in .env.")
 
-DEBUG = env("DEBUG")
+DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "localhost"])
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -64,7 +69,9 @@ if not database_url:
     )
 if not database_url.lower().startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured(
-        "DATABASE_URL must be a PostgreSQL URL. SQLite and other databases are not supported."
+        "DATABASE_URL must be a PostgreSQL connection URI (postgresql://...). "
+        "For Supabase, use the PostgreSQL URI from Dashboard > Connect, not "
+        "the project URL (https://...). SQLite and other databases are not supported."
     )
 
 DATABASES = {

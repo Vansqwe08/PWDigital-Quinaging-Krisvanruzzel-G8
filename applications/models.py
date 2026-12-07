@@ -2,6 +2,7 @@ from pathlib import PurePath
 from uuid import uuid4
 
 from django.conf import settings
+from django.core.validators import MinLengthValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Upper
@@ -47,8 +48,14 @@ class Application(models.Model):
         default=generate_reference_number,
         editable=False,
     )
-    government_id_number = models.CharField(max_length=100)
-    disability_type = models.CharField(max_length=120)
+    government_id_number = models.CharField(
+        max_length=100,
+        validators=[MinLengthValidator(3)],
+    )
+    disability_type = models.CharField(
+        max_length=120,
+        validators=[MinLengthValidator(2)],
+    )
     additional_information = models.TextField(max_length=2000)
     status = models.CharField(
         max_length=24,
@@ -77,11 +84,27 @@ class Application(models.Model):
                 ),
                 name="uniq_active_pwd_gov_id",
             ),
+            models.CheckConstraint(
+                condition=Q(
+                    status__in=(
+                        "pending",
+                        "under_review",
+                        "approved",
+                        "rejected",
+                        "needs_resubmission",
+                    )
+                ),
+                name="chk_application_valid_status",
+            ),
         ]
         indexes = [
             models.Index(
                 fields=("applicant", "-submitted_at"),
                 name="pwd_applicant_submitted_idx",
+            ),
+            models.Index(
+                fields=("status", "-submitted_at"),
+                name="pwd_status_submitted_idx",
             ),
         ]
 
@@ -114,6 +137,16 @@ class ApplicationDocument(models.Model):
             models.UniqueConstraint(
                 fields=("application", "document_type"),
                 name="uniq_application_doc_type",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    document_type__in=(
+                        "government_id",
+                        "medical_certificate",
+                        "photo_2x2",
+                    )
+                ),
+                name="chk_application_doc_valid_type",
             ),
         ]
 
