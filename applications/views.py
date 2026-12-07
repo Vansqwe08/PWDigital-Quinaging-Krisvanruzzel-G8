@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import role_required
 
@@ -98,6 +99,7 @@ def _render_application_form(request, form, *, application=None):
 
 @login_required
 @role_required("Applicant")
+@require_GET
 def application_list(request):
     applications = Application.objects.filter(applicant=request.user)
     return render(
@@ -109,6 +111,7 @@ def application_list(request):
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_create(request):
     form = ApplicationForm(
         request.POST or None,
@@ -137,6 +140,7 @@ def application_create(request):
 
 @login_required
 @role_required("Applicant")
+@require_GET
 def application_detail(request, pk):
     application = get_object_or_404(
         Application.objects.prefetch_related("documents"),
@@ -152,6 +156,7 @@ def application_detail(request, pk):
 
 @login_required
 @role_required("LGU_Staff")
+@require_GET
 def application_review_list(request):
     filter_form = ApplicationReviewFilterForm(request.GET)
     applications = Application.objects.select_related("applicant")
@@ -179,6 +184,7 @@ def application_review_list(request):
 
 @login_required
 @role_required("LGU_Staff")
+@require_http_methods(["GET", "POST"])
 def application_review_detail(request, pk):
     if request.method == "POST":
         with transaction.atomic():
@@ -229,6 +235,7 @@ def application_review_detail(request, pk):
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_update(request, pk):
     application = get_object_or_404(
         Application,
@@ -268,6 +275,7 @@ def application_update(request, pk):
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_delete(request, pk):
     application = get_object_or_404(
         Application.objects.prefetch_related("documents"),
@@ -302,6 +310,7 @@ def application_delete(request, pk):
 
 
 @login_required
+@require_GET
 def document_download(request, document_id):
     document = get_object_or_404(
         ApplicationDocument.objects.select_related("application"),

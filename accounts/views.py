@@ -1,12 +1,15 @@
 from django.contrib import messages
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_GET, require_http_methods
 
 from .forms import ProfileForm, RegistrationForm, UserLoginForm
 from .models import UserRole
 
 
+@require_http_methods(["GET", "POST"])
 def register(request):
     if request.user.is_authenticated:
         return redirect("accounts:dashboard_redirect")
@@ -42,6 +45,8 @@ class PWDigitalLoginView(LoginView):
         return super().form_invalid(form)
 
 
+@login_required
+@require_GET
 def dashboard_redirect(request):
     role_name = getattr(getattr(request.user, "role", None), "role_name", None)
     routes = {
@@ -56,6 +61,8 @@ def dashboard_redirect(request):
     return redirect(routes[role_name])
 
 
+@login_required
+@require_http_methods(["GET", "POST"])
 def profile(request):
     if request.method == "POST":
         form = ProfileForm(request.POST, request.FILES, instance=request.user)

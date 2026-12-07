@@ -124,15 +124,12 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_government_id_number(self):
         value = self.cleaned_data["government_id_number"].strip().upper()
-<<<<<<< Updated upstream
-=======
         if not value:
             raise forms.ValidationError("Government ID number is required.")
         if len(value) < 3 or not any(ch.isalnum() for ch in value):
             raise forms.ValidationError(
                 "Enter a valid government ID number (at least 3 alphanumeric characters)."
             )
->>>>>>> Stashed changes
         active_applications = Application.objects.filter(
             government_id_number__iexact=value,
             status__in=ACTIVE_STATUSES,
@@ -145,8 +142,6 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             )
         return value
 
-<<<<<<< Updated upstream
-=======
     def clean_disability_type(self):
         value = self.cleaned_data["disability_type"].strip()
         if not value:
@@ -160,8 +155,6 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
         if not value:
             raise forms.ValidationError("Additional information is required.")
         return value
-
->>>>>>> Stashed changes
     def clean_government_id_file(self):
         return validate_document_upload(
             self.cleaned_data.get("government_id_file"),

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Access denied | PWDigital{% endblock %}
+{% block content %}
+<main class="status-page" id="main-content" tabindex="-1">
+  <img class="auth-form-logo" src="{% static 'img/pwdigital-icon.svg' %}" alt="PWDigital logo" width="80" height="80">
+  <p class="eyebrow">ERROR 403</p>
+  <h1>You don’t have permission to view this page</h1>
+  <p>Your account role does not allow access to this section.</p>
+  {% if request.user.is_authenticated %}
+    <a class="button button-primary" href="{% url 'accounts:dashboard_redirect' %}">Return to dashboard</a>
+  {% else %}
+    <a class="button button-primary" href="{% url 'accounts:login' %}">Return to sign in</a>
+  {% endif %}
+</main>
+{% endblock %}
