@@ -69,7 +69,9 @@ if not database_url:
     )
 if not database_url.lower().startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured(
-        "DATABASE_URL must be a PostgreSQL URL. SQLite and other databases are not supported."
+        "DATABASE_URL must be a PostgreSQL connection URI (postgresql://...). "
+        "For Supabase, use the PostgreSQL URI from Dashboard > Connect, not "
+        "the project URL (https://...). SQLite and other databases are not supported."
     )
 
 DATABASES = {

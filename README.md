@@ -32,7 +32,9 @@ PWDigital is a Django-based digital PWD ID and verification system. It includes 
 
 The initial migration creates the Applicant, LGU_Staff, Partner, and Admin roles. `createsuperuser` assigns the Admin role automatically.
 
-For Supabase, set `DATABASE_URL` to the Supabase PostgreSQL connection URL and set `DATABASE_SSL_REQUIRE=True`.
+For Supabase PostgreSQL, copy the PostgreSQL connection URI from **Supabase Dashboard → Connect** into `DATABASE_URL`; do not use the project's `https://` URL or an API key. Set `DATABASE_SSL_REQUIRE=True`. If the direct database URI is not reachable from your network or host, use the session pooler URI provided by Supabase. Keep the URI and its password in your local `.env` and never commit them.
+
+After switching from a local PostgreSQL database to Supabase, run the migrations against Supabase with `python manage.py migrate`. Existing local users and data are not copied automatically; create a new admin or staff account in the Supabase database if needed.
 
 SQLite is intentionally unsupported.
 

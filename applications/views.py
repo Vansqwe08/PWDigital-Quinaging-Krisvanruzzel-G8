@@ -99,7 +99,9 @@ def _render_application_form(request, form, *, application=None):
 @login_required
 @role_required("Applicant")
 def application_list(request):
-    applications = Application.objects.filter(applicant=request.user)
+    applications = Application.objects.filter(applicant=request.user).select_related(
+        "applicant", "reviewed_by"
+    )
     return render(
         request,
         "applications/application_list.html",
@@ -141,7 +143,8 @@ def application_create(request):
 @role_required("Applicant")
 def application_detail(request, pk):
     application = get_object_or_404(
-        Application.objects.prefetch_related("documents"),
+        Application.objects.select_related("applicant", "reviewed_by")
+        .prefetch_related("documents"),
         pk=pk,
         applicant=request.user,
     )
@@ -156,7 +159,7 @@ def application_detail(request, pk):
 @role_required("LGU_Staff")
 def application_review_list(request):
     filter_form = ApplicationReviewFilterForm(request.GET)
-    applications = Application.objects.select_related("applicant")
+    applications = Application.objects.select_related("applicant", "reviewed_by")
     if filter_form.is_valid():
         status = filter_form.cleaned_data["status"]
         search = filter_form.cleaned_data["search"].strip()
@@ -185,7 +188,9 @@ def application_review_detail(request, pk):
     if request.method == "POST":
         with transaction.atomic():
             application = get_object_or_404(
-                Application.objects.select_for_update().select_related("applicant"),
+                Application.objects.select_for_update(of=("self",))
+                .select_related("applicant")
+                .prefetch_related("documents"),
                 pk=pk,
             )
             if application.status not in (
@@ -233,25 +238,34 @@ def application_review_detail(request, pk):
 @login_required
 @role_required("Applicant")
 def application_update(request, pk):
-    application = get_object_or_404(
-        Application,
-        pk=pk,
-        applicant=request.user,
-    )
-    if application.status not in EDITABLE_STATUSES:
-        messages.error(request, "This application can no longer be modified.")
-        raise PermissionDenied
-
-    form = ApplicationForm(
-        request.POST or None,
-        request.FILES or None,
-        instance=application,
-    )
-    if request.method == "POST" and form.is_valid():
-        if application.status == Application.Status.NEEDS_RESUBMISSION:
-            application.status = Application.Status.PENDING
+    if request.method == "POST":
         try:
-            application, old_files = _persist_form(form, request.user)
+            with transaction.atomic():
+                application = get_object_or_404(
+                    Application.objects.select_for_update(of=("self",))
+                    .select_related("applicant")
+                    .prefetch_related("documents"),
+                    pk=pk,
+                    applicant=request.user,
+                )
+                if application.status not in EDITABLE_STATUSES:
+                    messages.error(
+                        request, "This application can no longer be modified."
+                    )
+                    raise PermissionDenied
+
+                form = ApplicationForm(
+                    request.POST,
+                    request.FILES,
+                    instance=application,
+                )
+                if form.is_valid():
+                    if application.status == Application.Status.NEEDS_RESUBMISSION:
+                        application.status = Application.Status.PENDING
+                    application, old_files = _persist_form(form, request.user)
+                    saved = True
+                else:
+                    saved = False
         except IntegrityError:
             if not _add_concurrent_duplicate_error(form):
                 raise
@@ -259,7 +273,9 @@ def application_update(request, pk):
                 "government_id_number",
                 "An active application already exists for this government ID number.",
             )
-        else:
+            saved = False
+
+        if saved:
             if _cleanup_files(old_files):
                 messages.warning(
                     request,
@@ -267,30 +283,44 @@ def application_update(request, pk):
                 )
             messages.success(request, "Your application was updated successfully.")
             return redirect("applications:detail", pk=application.pk)
-    if request.method == "POST":
         messages.error(request, "Please correct the highlighted update information.")
+        return _render_application_form(request, form, application=application)
+
+    application = get_object_or_404(
+        Application.objects.select_related("applicant").prefetch_related(
+            "documents"
+        ),
+        pk=pk,
+        applicant=request.user,
+    )
+    if application.status not in EDITABLE_STATUSES:
+        messages.error(request, "This application can no longer be modified.")
+        raise PermissionDenied
+
+    form = ApplicationForm(instance=application)
     return _render_application_form(request, form, application=application)
 
 
 @login_required
 @role_required("Applicant")
 def application_delete(request, pk):
-    application = get_object_or_404(
-        Application.objects.prefetch_related("documents"),
-        pk=pk,
-        applicant=request.user,
-    )
-    if application.status != Application.Status.PENDING:
-        messages.error(request, "Only pending applications can be deleted.")
-        raise PermissionDenied
-
     if request.method == "POST":
-        file_refs = [
-            (document.file.storage, document.file.name)
-            for document in application.documents.all()
-            if document.file
-        ]
         with transaction.atomic():
+            application = get_object_or_404(
+                Application.objects.select_for_update(of=("self",)).prefetch_related(
+                    "documents"
+                ),
+                pk=pk,
+                applicant=request.user,
+            )
+            if application.status != Application.Status.PENDING:
+                messages.error(request, "Only pending applications can be deleted.")
+                raise PermissionDenied
+            file_refs = [
+                (document.file.storage, document.file.name)
+                for document in application.documents.all()
+                if document.file
+            ]
             application.delete()
         if _cleanup_files(file_refs):
             messages.warning(
@@ -300,6 +330,15 @@ def application_delete(request, pk):
         else:
             messages.success(request, "Your application was deleted.")
         return redirect("applications:list")
+
+    application = get_object_or_404(
+        Application.objects.select_related("applicant"),
+        pk=pk,
+        applicant=request.user,
+    )
+    if application.status != Application.Status.PENDING:
+        messages.error(request, "Only pending applications can be deleted.")
+        raise PermissionDenied
 
     return render(
         request,
