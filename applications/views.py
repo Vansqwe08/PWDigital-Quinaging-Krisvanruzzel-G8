@@ -135,6 +135,8 @@ def application_create(request):
                 )
             messages.success(request, "Your application was submitted successfully.")
             return redirect("applications:detail", pk=application.pk)
+    if request.method == "POST":
+        messages.error(request, "Please correct the highlighted application information.")
     return _render_application_form(request, form)
 
 
@@ -209,6 +211,7 @@ def application_review_detail(request, pk):
                 application.save()
                 messages.success(request, "The application review was saved.")
                 return redirect("applications:review_detail", pk=application.pk)
+            messages.error(request, "Please correct the review decision.")
     else:
         application = get_object_or_404(
             Application.objects.select_related("applicant", "reviewed_by")
@@ -270,6 +273,8 @@ def application_update(request, pk):
                 )
             messages.success(request, "Your application was updated successfully.")
             return redirect("applications:detail", pk=application.pk)
+    if request.method == "POST":
+        messages.error(request, "Please correct the highlighted update information.")
     return _render_application_form(request, form, application=application)
 
 
