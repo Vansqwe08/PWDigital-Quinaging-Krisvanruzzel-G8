@@ -75,6 +75,23 @@ def _persist_form(form, applicant):
     return application, old_files
 
 
+def _get_blocking_application_error(user):
+    existing = (
+        Application.objects.filter(applicant=user)
+        .exclude(status=Application.Status.REJECTED)
+        .order_by("-submitted_at")
+        .first()
+    )
+    if not existing:
+        return None
+    if existing.status == Application.Status.APPROVED:
+        return "You already have an approved PWD application and cannot submit another one."
+    return (
+        "You already have an ongoing PWD application. "
+        "You can only submit a new application if your previous one is rejected."
+    )
+
+
 def _add_concurrent_duplicate_error(form):
     government_id_number = form.cleaned_data.get("government_id_number")
     if not government_id_number:
@@ -113,14 +130,24 @@ def application_list(request):
 @role_required("Applicant")
 @require_http_methods(["GET", "POST"])
 def application_create(request):
+    blocking_error = _get_blocking_application_error(request.user)
+    if blocking_error:
+        messages.error(request, blocking_error)
+        return redirect("applications:list")
+
     form = ApplicationForm(
         request.POST or None,
         request.FILES or None,
+        applicant=request.user,
     )
     if request.method == "POST" and form.is_valid():
         try:
             application, old_files = _persist_form(form, request.user)
         except IntegrityError:
+            blocking_error = _get_blocking_application_error(request.user)
+            if blocking_error:
+                messages.error(request, blocking_error)
+                return redirect("applications:list")
             if not _add_concurrent_duplicate_error(form):
                 raise
             form.add_error(

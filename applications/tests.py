@@ -89,15 +89,15 @@ class ApplicationTestCase(TestCase):
             "photo_2x2_file": self.image_upload("photo"),
         }
 
-    def submit_application(self, government_id_number="ID-123456"):
-        self.client.force_login(self.applicant)
+    def submit_application(self, government_id_number="ID-123456", applicant=None):
+        self.client.force_login(applicant or self.applicant)
         return self.client.post(
             reverse("applications:create"),
             {**self.valid_data(government_id_number), **self.valid_files()},
         )
 
-    def create_application(self, government_id_number="ID-123456"):
-        response = self.submit_application(government_id_number)
+    def create_application(self, government_id_number="ID-123456", applicant=None):
+        response = self.submit_application(government_id_number, applicant=applicant)
         self.assertEqual(response.status_code, 302)
         return Application.objects.get(government_id_number=government_id_number.upper())
 
@@ -431,7 +431,10 @@ class ApplicantApplicationCrudTests(ApplicationTestCase):
 class ApplicationReviewTests(ApplicationTestCase):
     def test_review_queue_is_lgu_staff_only_and_filters_applications(self):
         pending = self.create_application("PENDING-ID")
-        under_review = self.create_application("UNDER-REVIEW-ID")
+        under_review = self.create_application(
+            "UNDER-REVIEW-ID",
+            applicant=self.other_applicant,
+        )
         under_review.status = Application.Status.UNDER_REVIEW
         under_review.save()
 
@@ -700,3 +703,42 @@ class HardeningAndSecurityTests(ApplicationTestCase):
         )
         self.assertRedirects(response, reverse("applications:list"))
         self.assertContains(response, "Your application was deleted.")
+
+    def test_applicant_cannot_submit_multiple_unless_previous_is_rejected(self):
+        application = self.create_application("SINGLE-001")
+        self.client.force_login(self.applicant)
+
+        for status, expected_msg in (
+            (Application.Status.PENDING, "You already have an ongoing PWD application."),
+            (Application.Status.UNDER_REVIEW, "You already have an ongoing PWD application."),
+            (Application.Status.NEEDS_RESUBMISSION, "You already have an ongoing PWD application."),
+            (
+                Application.Status.APPROVED,
+                "You already have an approved PWD application and cannot submit another one.",
+            ),
+        ):
+            with self.subTest(status=status):
+                application.status = status
+                application.save()
+
+                get_resp = self.client.get(reverse("applications:create"), follow=True)
+                self.assertRedirects(get_resp, reverse("applications:list"))
+                self.assertContains(get_resp, expected_msg)
+
+                post_resp = self.client.post(
+                    reverse("applications:create"),
+                    {**self.valid_data("SINGLE-002"), **self.valid_files()},
+                    follow=True,
+                )
+                self.assertRedirects(post_resp, reverse("applications:list"))
+                self.assertContains(post_resp, expected_msg)
+                self.assertEqual(Application.objects.filter(applicant=self.applicant).count(), 1)
+
+        application.status = Application.Status.REJECTED
+        application.save()
+        resubmit = self.client.post(
+            reverse("applications:create"),
+            {**self.valid_data("SINGLE-002"), **self.valid_files()},
+        )
+        self.assertEqual(resubmit.status_code, 302)
+        self.assertEqual(Application.objects.filter(applicant=self.applicant).count(), 2)
