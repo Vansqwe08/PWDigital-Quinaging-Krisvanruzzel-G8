@@ -34,6 +34,12 @@ class Application(models.Model):
         Status.UNDER_REVIEW,
         Status.NEEDS_RESUBMISSION,
     )
+    BLOCKING_STATUSES = (
+        Status.PENDING,
+        Status.UNDER_REVIEW,
+        Status.NEEDS_RESUBMISSION,
+        Status.APPROVED,
+    )
 
     application_id = models.BigAutoField(primary_key=True)
     applicant = models.ForeignKey(

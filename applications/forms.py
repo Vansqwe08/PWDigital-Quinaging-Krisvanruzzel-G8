@@ -103,7 +103,8 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
             ),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, applicant=None, **kwargs):
+        self.applicant = applicant
         super().__init__(*args, **kwargs)
         self.existing_documents = {}
         if self.instance.pk:
@@ -175,6 +176,22 @@ class ApplicationForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        if not self.instance.pk and self.applicant is not None:
+            existing = (
+                Application.objects.filter(applicant=self.applicant)
+                .exclude(status=Application.Status.REJECTED)
+                .order_by("-submitted_at")
+                .first()
+            )
+            if existing:
+                if existing.status == Application.Status.APPROVED:
+                    raise forms.ValidationError(
+                        "You already have an approved PWD application and cannot submit another one."
+                    )
+                raise forms.ValidationError(
+                    "You already have an ongoing PWD application. "
+                    "You can only submit a new application if your previous one is rejected."
+                )
         if self.instance.pk and self.instance.status not in (
             Application.Status.PENDING,
             Application.Status.NEEDS_RESUBMISSION,
