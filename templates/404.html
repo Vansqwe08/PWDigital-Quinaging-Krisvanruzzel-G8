@@ -1,10 +1,16 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Page not found | PWDigital{% endblock %}
 {% block content %}
 <main class="status-page" id="main-content" tabindex="-1">
+  <img class="auth-form-logo" src="{% static 'img/pwdigital-icon.svg' %}" alt="PWDigital logo" width="80" height="80">
   <p class="eyebrow">ERROR 404</p>
   <h1>We couldn’t find that page</h1>
   <p>The address may be incorrect, or the page may have moved.</p>
-  <a class="button button-primary" href="{% url 'accounts:login' %}">Return to sign in</a>
+  {% if request.user.is_authenticated %}
+    <a class="button button-primary" href="{% url 'accounts:dashboard_redirect' %}">Return to dashboard</a>
+  {% else %}
+    <a class="button button-primary" href="{% url 'accounts:login' %}">Return to sign in</a>
+  {% endif %}
 </main>
 {% endblock %}

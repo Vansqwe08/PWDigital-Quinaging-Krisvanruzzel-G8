@@ -58,7 +58,7 @@
           <h2 id="review-form-title">Update application status</h2>
           <p class="card-description">Feedback is required when requesting resubmission or rejecting an application.</p>
         </div>
-        <form method="post" class="profile-form">
+        <form method="post" class="profile-form" novalidate>
           {% csrf_token %}
           <div class="profile-fields-grid">
             {% include "partials/form_field.html" with field=form.status %}

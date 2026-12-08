@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.decorators import role_required
 
@@ -98,6 +99,7 @@ def _render_application_form(request, form, *, application=None):
 
 @login_required
 @role_required("Applicant")
+@require_GET
 def application_list(request):
     applications = Application.objects.filter(applicant=request.user)
     return render(
@@ -109,6 +111,7 @@ def application_list(request):
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_create(request):
     form = ApplicationForm(
         request.POST or None,
@@ -132,11 +135,14 @@ def application_create(request):
                 )
             messages.success(request, "Your application was submitted successfully.")
             return redirect("applications:detail", pk=application.pk)
+    if request.method == "POST":
+        messages.error(request, "Please correct the highlighted application information.")
     return _render_application_form(request, form)
 
 
 @login_required
 @role_required("Applicant")
+@require_GET
 def application_detail(request, pk):
     application = get_object_or_404(
         Application.objects.prefetch_related("documents"),
@@ -152,6 +158,7 @@ def application_detail(request, pk):
 
 @login_required
 @role_required("LGU_Staff")
+@require_GET
 def application_review_list(request):
     filter_form = ApplicationReviewFilterForm(request.GET)
     applications = Application.objects.select_related("applicant")
@@ -179,6 +186,7 @@ def application_review_list(request):
 
 @login_required
 @role_required("LGU_Staff")
+@require_http_methods(["GET", "POST"])
 def application_review_detail(request, pk):
     if request.method == "POST":
         with transaction.atomic():
@@ -203,6 +211,7 @@ def application_review_detail(request, pk):
                 application.save()
                 messages.success(request, "The application review was saved.")
                 return redirect("applications:review_detail", pk=application.pk)
+            messages.error(request, "Please correct the review decision.")
     else:
         application = get_object_or_404(
             Application.objects.select_related("applicant", "reviewed_by")
@@ -229,6 +238,7 @@ def application_review_detail(request, pk):
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_update(request, pk):
     application = get_object_or_404(
         Application,
@@ -263,11 +273,14 @@ def application_update(request, pk):
                 )
             messages.success(request, "Your application was updated successfully.")
             return redirect("applications:detail", pk=application.pk)
+    if request.method == "POST":
+        messages.error(request, "Please correct the highlighted update information.")
     return _render_application_form(request, form, application=application)
 
 
 @login_required
 @role_required("Applicant")
+@require_http_methods(["GET", "POST"])
 def application_delete(request, pk):
     application = get_object_or_404(
         Application.objects.prefetch_related("documents"),
@@ -302,6 +315,7 @@ def application_delete(request, pk):
 
 
 @login_required
+@require_GET
 def document_download(request, document_id):
     document = get_object_or_404(
         ApplicationDocument.objects.select_related("application"),
@@ -317,8 +331,12 @@ def document_download(request, document_id):
 
     filename = PurePath(document.file.name).name
     content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    try:
+        file_handle = document.file.open("rb")
+    except FileNotFoundError as exc:
+        raise Http404("Document file not found.") from exc
     response = FileResponse(
-        document.file.open("rb"),
+        file_handle,
         as_attachment=True,
         filename=filename,
         content_type=content_type,

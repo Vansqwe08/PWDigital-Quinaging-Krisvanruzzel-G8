@@ -1,9 +1,11 @@
 import re
+import warnings
 
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
-from PIL import Image
+from django.core.files.uploadedfile import UploadedFile
+from PIL import Image, UnidentifiedImageError
 
 from .models import User
 
@@ -125,6 +127,18 @@ class ProfileForm(BootstrapFormMixin, forms.ModelForm):
             ),
         }
 
+    def clean_first_name(self):
+        value = self.cleaned_data["first_name"].strip()
+        if not value:
+            raise forms.ValidationError("First name is required.")
+        return value
+
+    def clean_last_name(self):
+        value = self.cleaned_data["last_name"].strip()
+        if not value:
+            raise forms.ValidationError("Last name is required.")
+        return value
+
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
@@ -139,14 +153,23 @@ class ProfileForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean_profile_photo(self):
         photo = self.cleaned_data.get("profile_photo")
-        if not photo:
+        if not photo or not isinstance(photo, UploadedFile):
             return photo
         if photo.size > 2 * 1024 * 1024:
             raise forms.ValidationError("Profile photo must not exceed 2 MB.")
         try:
-            image = Image.open(photo)
-            image.verify()
-        except Exception:
-            raise forms.ValidationError("Upload a genuine image file.")
-        photo.seek(0)
+            photo.seek(0)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(photo) as image:
+                    image.verify()
+        except (
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+            OSError,
+            UnidentifiedImageError,
+        ) as exc:
+            raise forms.ValidationError("Upload a genuine image file.") from exc
+        finally:
+            photo.seek(0)
         return photo
